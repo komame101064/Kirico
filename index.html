@@ -1234,7 +1234,7 @@ const DEF={
     mill:{mode:"n",D:0,z:0,vc:0,n:0,fz:0,ap:0,ae:0,L:0},
     drill:{mode:"n",D:0,vc:0,n:0,f:0,L:0},
     tap:{mode:"n",D:0,P:0,vc:0,n:0,L:0},
-    grind:{variant:"cyl",ctlm:"thru",Ds:0,Ns:0,Dw:0,Vw:0,B:0,k:0,a:0,Z:0,L:0,Vt:0,cf:0,W:0,Ls:0,ov:0,as:0,Zs:0,Dr:0,Nr:0,dw:0,h:0,al:0,eta:0,Bw:0,Lw:0,bl:0,fm:0,Zc:0,vi:0,sp:0,tl:0},
+    grind:{variant:"cyl",ctlm:"thru",Ds:0,Ns:0,Dw:0,Vw:0,B:0,k:0,a:0,Z:0,L:0,Vt:0,cf:0,W:0,Ls:0,ov:0,as:0,Zs:0,Dr:0,Nr:0,dw:0,h:0,al:0,eta:0,Bw:0,Lw:0,Wr:0,bl:0,fm:0,Zc:0,vi:0,sp:0,tl:0},
     tri:{known:["a","A"],hist:[],a:0,b:0,c:0,A:0},
     taper:{mode:"angle",D:0,d:0,L:0,ang:0},
     pcd:{P:0,N:0,s0:0,x0:0,y0:0},
@@ -1255,12 +1255,12 @@ function ctlCompute(s,Vs,nmax,lim,gauge){
   const a1=Ds>0&&d>0&&h>0?deg(Math.asin(2*h/(Ds+d))):NaN, a2=Dr>0&&d>0&&h>0?deg(Math.asin(2*h/(Dr+d))):NaN, beta=a1+a2;
   const bst=!isFinite(beta)?"":beta<5?"低め（丸くなりにくい）":beta>9?"高め（びびりに注意）":"目安の範囲（6〜8°前後）";
   const Vr=PI*Dr*s.Nr/1000, nw=Dr*s.Nr*Math.cos(al)/d, q=Vs*60/Vr;
-  const yc=h-(d/2)*Math.cos(rad(s.bl)), hd=h*Dr/(Dr+d), ad=s.al*Dr/(Dr+d);
+  const yc=h-(d/2)*Math.cos(rad(s.bl)), dr=dressCalc(s), hd=dr.hd, ad=dr.ad;
   const common=[["砥石側の角度","α₁",fmt(a1,2),"°"],["調整車側の角度","α₂",fmt(a2,2),"°"],
     ["ワーク回転数（理論）","nw",fmt(nw,0),"min⁻¹","すべりを含まない値"],["調整車の周速","Vr",fmt(Vr,1),"m/min"],["速度比","q",fmt(q,0),"","Vs×60 ÷ Vr"],
     ["心高の目安","d/2",fmt(d/2,1),"mm","一般的な目安。大径品は機械の上限を確認"],
     ["ブレード接点の高さ","",s.bl>0?fmt(yc,2):"—","mm","中心線基準。目盛りの基準は機械ごとに違います"],
-    ["調整車ドレッサのオフセット","hd",fmt(hd,2),"mm","近似。取扱説明書を優先"],["調整車ドレッサの旋回角","αd",fmt(ad,2),"°","近似。取扱説明書を優先"],
+    ["ドレッサーのオフセット","hd",fmt(hd,3),"mm","ダイヤを調整車中心から工作物側（上）へ"],["ドレッサー修正角（旋回角）","αd",fmt(ad,3),"°",isFinite(ad)?"傾斜角 α より "+fmt(s.al-ad,3)+"° 小さく":""],
     ["砥石の上限回転数","Nmax",fmt(nmax,0),"min⁻¹"]];
   const labels={Ds:"砥石 Ø"+fmt(Ds,0),Dr:"調整車 Ø"+fmt(Dr,0),dw:"Ø"+fmt(d,1),h:"h "+fmt(h,1),be:"β "+fmt(beta,1)+"°",Ns:"Ns "+fmt(s.Ns,0),Nr:"Nr "+fmt(s.Nr,0),al:"α "+fmt(s.al,1)+"°"};
   const bcell={k:"心高角",sym:"β",v:fmt(beta,2),u:"°",s:bst};
@@ -1268,13 +1268,71 @@ function ctlCompute(s,Vs,nmax,lim,gauge){
     const tg=s.Zc/s.vi, cyc=tg*60+s.sp+s.tl, per=s.vi/nw, sprev=nw*s.sp/60;
     return {auto:[],err,cells:[{k:"砥石周速度",sym:"Vs",v:fmt(Vs,1),u:"m/s",s:lim,lead:1},bcell,{k:"サイクルタイム",sym:"",v:fmt(cyc,1),u:"s",s:"研削＋スパークアウト＋出し入れ"}],
       rows:[["研削時間（スパークアウト除く）","",fmt(tg*60,1),"s","取り代 ÷ 切込み速度"],["1回転あたりの切込み（直径）","",fmt(per*1000,2),"µm/rev"],["スパークアウト中の回転数","",fmt(sprev,0),"回転","ワークを丸くするのに必要な回転が足りているか確認"],["生産数","",fmt(3600/cyc,0),"個/時"]].concat(common),
-      gauge,labels};
+      gauge,labels,extra:dressCard(s,dr)};
   }
   const eta=s.eta>0?s.eta:.95, fth=PI*Dr*s.Nr*Math.sin(al), f=fth*eta, tB=s.Bw/f, etaA=s.fm>0?s.fm/fth:NaN;
   return {auto:[],err,cells:[{k:"砥石周速度",sym:"Vs",v:fmt(Vs,1),u:"m/s",s:lim,lead:1},bcell,{k:"通し送り速度",sym:"f",v:fmt(f,0),u:"mm/min",s:"η "+fmt(eta,2)+(s.eta>0?"":"（未入力のため初期値）")}],
     rows:[["生産数","",fmt(f/s.Lw,1),"個/min","送り速度 ÷ 工作物長さ（すき間なしで流した場合）"],["砥石を通過する時間","",fmt(tB*60,1),"s","砥石幅 ÷ 送り速度"],["通過中のワーク回転数","",fmt(nw*tB,0),"回転"],
       ["η の実績値","η実",fmt(etaA,3),"","実測の送り速度から逆算。記録しておくと次の条件出しに使えます"]].concat(common),
-    gauge,labels};
+    gauge,labels,extra:dressCard(s,dr)};
+}
+
+/* 調整車のドレス：ドレッサーのオフセット・修正角と、ドレス後の形状（双曲面＝鼓形）
+   工作物軸を含む双曲面を工作物半径だけ内側へずらした面を、直線のダイヤ軌跡で近似する */
+function dressCalc(s){
+  const Dr=s.Dr, d=s.dw, h=s.h, k=Dr>0&&d>0?Dr/(Dr+d):NaN, R=Dr/2;
+  const hd=h*k, ad=deg(Math.atan(Math.tan(rad(s.al))*k)), t=Math.tan(rad(ad));
+  const Y=Math.sqrt(R*R-hd*hd);
+  const D=x=>2*Math.sqrt(Y*Y+Math.pow(hd-x*t,2));      // x：中央から入口側を＋
+  const xt=t>0?hd/t:NaN, Dt=2*Y;
+  return {hd,ad,t,D,xt,Dt,ok:Dr>0&&d>0&&h>=0&&isFinite(hd)&&isFinite(ad)&&hd<R};
+}
+function dressCard(s,c){
+  const H=`<h2 class="h">${ICON.grind}調整車のドレス</h2>`;
+  if(!c.ok) return `<div class="card">${H}<p class="gauge-sub">調整車径・工作物径・心高・傾斜角を入れると、ドレッサーの設定とドレス後の形を計算します。</p></div>`;
+  const W=s.Wr>0?s.Wr:0, half=W/2, cyl=!(c.t>0);
+  const um=v=>(v>=0?"+":"−")+fmt(Math.abs(v)*1000,1);
+  const inW=!cyl&&W>0&&Math.abs(c.xt)<=half;
+  let shape;
+  if(cyl) shape="傾斜角が 0° のため、まっすぐな円筒にドレスされます。";
+  else if(!(W>0)) shape="鼓形（双曲面）になります。くびれ（いちばん細い所）は中央から<b>入口側へ "+fmt(c.xt,1)+" mm</b> の位置です。調整車幅を入れると両端の径も計算します。";
+  else if(inW) shape="鼓形（双曲面）になります。くびれは調整車の幅の中、中央から<b>入口側へ "+fmt(c.xt,1)+" mm</b> にあります。";
+  else shape="鼓形（双曲面）の一部になります。くびれは幅の外（中央から入口側へ "+fmt(c.xt,1)+" mm）にあるため、幅の中では<b>出口側ほど太く、入口側へ向かって細くなる</b>形です。";
+  const pos=W>0?[["入口側の端",half],["入口側 1/4",half/2],["中央",0],["出口側 1/4",-half/2],["出口側の端",-half]]:[["中央",0]];
+  if(!cyl&&(inW||!(W>0))) pos.push(["くびれ",c.xt]);
+  pos.sort((a,b)=>b[1]-a[1]);
+  const D0=c.D(0);
+  const rows=pos.map(([n,x])=>`<tr${n==="くびれ"?' class="on"':''}><td>${n}${x===0?"":`<small style="display:block;color:var(--muted);font-weight:400">中央から ${fmt(Math.abs(x),1)} mm</small>`}</td><td>${fmt(c.D(x),3)}</td><td>${n==="中央"?"基準":um(c.D(x)-D0)}</td></tr>`).join("");
+  // 図（径の差は誇張）
+  const X0=70,X1=450,cx=(X0+X1)/2,cy=122,r0=54, span=W>0?W:Math.max(2*Math.abs(c.xt)*1.15||0,s.Dr*.6);
+  const xs=[];for(let i=0;i<=40;i++) xs.push(-span/2+span*i/40);
+  const ds=xs.map(x=>c.D(x)), mn=Math.min(...ds), mx=Math.max(...ds), sc=mx-mn>1e-9?24/(mx-mn):0;
+  const px=x=>cx+x/span*(X1-X0);    // 入口側（＋）を右に
+  const top=xs.map((x,i)=>`${i?"L":"M"}${px(x).toFixed(1)} ${(cy-r0-(ds[i]-mn)*sc).toFixed(1)}`).join(" ");
+  const bot=xs.slice().reverse().map((x,i,a)=>`L${px(x).toFixed(1)} ${(cy+r0+(c.D(x)-mn)*sc).toFixed(1)}`).join(" ");
+  const tx=!cyl&&Math.abs(c.xt)<=span/2?px(c.xt):null;
+  const yA=cy-r0-(c.D(-span/2)-mn)*sc-12, yB=cy-r0-(c.D(span/2)-mn)*sc-12;
+  const svg=`<svg viewBox="0 0 520 250" role="img" aria-label="ドレス後の調整車の形（径の差は誇張）">${ARROW}
+    <path d="${top} ${bot} Z" class="w3 edge"/>
+    <path d="M${X0-30} ${cy} H${X1+30}" class="axis"/>
+    ${tx!=null?`<path d="M${tx} ${cy-r0-6} V${cy+r0+20}" class="dim" stroke-dasharray="4 4"/><text x="${Math.min(tx,X1-40)}" y="${cy+r0+34}" text-anchor="middle" class="small">くびれ Ø${fmt(c.Dt,2)}</text>`:""}
+    <path d="M${X0} ${yA} L${X1} ${yB}" class="dim"/><path d="M${X1+4} ${yB-9} l7 9 l-7 9 l-7 -9 Z" class="w edge"/>
+    <text x="${X0}" y="${Math.min(yA,yB)-12}">ダイヤの軌跡（修正角 αd ${fmt(c.ad,2)}°）</text>
+    <text x="${X1}" y="244" text-anchor="end">入口側 →</text><text x="${X0}" y="244">← 出口側</text>
+    <path d="M${X1-10} ${cy+r0+48} H${X0+10}" class="mv" marker-end="url(#ah)"/><text x="${cx}" y="244" text-anchor="middle">工作物の送り</text>
+    <text x="${cx}" y="${cy+5}" text-anchor="middle">Ø${fmt(D0,1)}（中央）</text>
+  </svg>`;
+  return `<div class="card">${H}
+    <div class="dro c3" style="--cols:3;margin:0 0 12px">
+      <div class="dro-cell lead"><div class="dro-k"><span>オフセット</span><i>hd</i></div><div class="dro-v">${fmt(c.hd,3)}<small>mm</small></div><div class="dro-s">ダイヤを中心から工作物側（上）へ</div></div>
+      <div class="dro-cell"><div class="dro-k"><span>修正角</span><i>αd</i></div><div class="dro-v">${fmt(c.ad,3)}<small>°</small></div><div class="dro-s">${dms(c.ad)}・α より ${fmt(s.al-c.ad,3)}° 小</div></div>
+      <div class="dro-cell"><div class="dro-k"><span>くびれ位置</span></div><div class="dro-v">${cyl?"—":fmt(c.xt,1)}<small>${cyl?"":"mm"}</small></div><div class="dro-s">${cyl?"円筒":"中央から入口側"}</div></div>
+    </div>
+    <p class="gauge-sub" style="margin:0 0 10px">${shape}</p>
+    <div class="diagram" style="margin:0 0 10px"><div class="dcap">${ICON.ruler}形（径の差は誇張）</div>${svg}</div>
+    <div class="tablewrap"><table class="ref"><thead><tr><th>位置</th><th>直径 mm</th><th>中央との差 µm</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="gauge-sub" style="margin:10px 0 0">心高を上にとり、調整車の面が接点で上向きに回る一般的な配置での理論値です。ダイヤは同じ心高側にオフセットし、修正角はダイヤ軌跡を調整車軸に対して傾ける角度です。機械の目盛りの基準・向きは取扱説明書を優先してください。</p>
+  </div>`;
 }
 
 /* ================= ツール定義 ================= */
@@ -1430,8 +1488,8 @@ const TOOLS={
     seg2:{when:s=>s.variant==="ctl",key:"ctlm",items:[["thru","通し送り"],["in","インフィード"]]},
     fields:(s)=> s.variant==="ctl"
       ? (s.ctlm==="in"
-        ? [["Ds","砥石径","Ds","mm",5],["Ns","砥石回転数","Ns","min⁻¹",50],["Dr","調整車径","Dr","mm",5],["Nr","調整車回転数","Nr","min⁻¹",1],["dw","工作物径","d","mm",1],["h","心高","中心線から上","mm",.5],["al","調整車の傾斜角","α","°",.1],["Zc","直径取り代","Z","mm",.01],["vi","切込み速度（直径）","vi","mm/min",.05],["sp","スパークアウト時間","ts","s",1],["tl","出し入れ時間","tl","s",1],["bl","ブレード角","θ","°",5]]
-        : [["Ds","砥石径","Ds","mm",5],["Ns","砥石回転数","Ns","min⁻¹",50],["Dr","調整車径","Dr","mm",5],["Nr","調整車回転数","Nr","min⁻¹",1],["dw","工作物径","d","mm",1],["h","心高","中心線から上","mm",.5],["al","調整車の傾斜角","α","°",.5],["eta","すべり係数","η","",.01],["Bw","砥石幅","B","mm",5],["Lw","工作物長さ","L","mm",1],["bl","ブレード角","θ","°",5],["fm","実測送り","f実","mm/min",10]])
+        ? [["Ds","砥石径","Ds","mm",5],["Ns","砥石回転数","Ns","min⁻¹",50],["Dr","調整車径","Dr","mm",5],["Nr","調整車回転数","Nr","min⁻¹",1],["dw","工作物径","d","mm",1],["h","心高","中心線から上","mm",.5],["al","調整車の傾斜角","α","°",.1],["Wr","調整車幅","Wr","mm",5],["Zc","直径取り代","Z","mm",.01],["vi","切込み速度（直径）","vi","mm/min",.05],["sp","スパークアウト時間","ts","s",1],["tl","出し入れ時間","tl","s",1],["bl","ブレード角","θ","°",5]]
+        : [["Ds","砥石径","Ds","mm",5],["Ns","砥石回転数","Ns","min⁻¹",50],["Dr","調整車径","Dr","mm",5],["Nr","調整車回転数","Nr","min⁻¹",1],["dw","工作物径","d","mm",1],["h","心高","中心線から上","mm",.5],["al","調整車の傾斜角","α","°",.5],["Wr","調整車幅","Wr","mm",5],["eta","すべり係数","η","",.01],["Bw","砥石幅","B","mm",5],["Lw","工作物長さ","L","mm",1],["bl","ブレード角","θ","°",5],["fm","実測送り","f実","mm/min",10]])
       : s.variant==="cyl"
       ? [["Ds","砥石径","Ds","mm",5],["Ns","砥石回転数","Ns","min⁻¹",50],["Dw","工作物径","Dw","mm",1],["Vw","工作物周速","Vw","m/min",1],["B","砥石幅","B","mm",5],["k","トラバース比","k","×B",.05],["a","半径切込み","a","mm",.005],["Z","直径取り代","Z","mm",.05],["L","研削長さ","L","mm",5]]
       : [["Ds","砥石径","Ds","mm",5],["Ns","砥石回転数","Ns","min⁻¹",50],["Vt","テーブル速度","Vt","m/min",1],["cf","クロス送り","Sf","mm",.5],["W","研削幅","W","mm",5],["Ls","研削長さ","L","mm",5],["ov","オーバーラン","片側","mm",5],["as","切込み","a","mm",.005],["Zs","取り代","Z","mm",.05]],
